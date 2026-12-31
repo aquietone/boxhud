@@ -15,6 +15,27 @@ A Lua / ImGui boxing HUD for EverQuest.
 Add the `boxhud` folder to the `lua` folder of your MQ directory, or wherever your configured lua path may be.
 On first start, you will be prompted to download `lfs.dll` from the MQ luarocks server if it is not already present.
 
+# Hailstone
+
+boxhud also runs on the [Hailstone client](https://github.com/projecthailstone/hailstone-client), as an add-on or copied to `scripts/lua/boxhud`.
+
+**Every character to be shown has to run boxhud**, as Hailstone has no MQ2DanNet of its own. On characters which need no window, use the agent:
+
+```
+/lua run boxhud agent
+```
+
+What is different there:
+- Characters are found and observed over Hailstone's `actors`: only Hailstone clients on the same PC, never MacroQuest clients. If a Hailstone build of MQ2DanNet is loaded when boxhud starts, DanNet is used instead, no agents are needed, and other PCs work too.
+- `PeerSource` stays `dannet` in the settings. Peer groups are `all`, `zone` and `group`; other names only work with MQ2DanNet.
+- `/dex <name> <command>` in button columns and the context menu works without MQ2DanNet. Other DanNet commands, like `/dgge`, do not.
+- As with DanNet, the other boxhud clients can run any command on a character. It runs with boxhud's permissions.
+- There are no macros, so the default settings have no Macros tab. MQ2NetBots does not exist, so NetBots properties stay empty.
+- `Me.Invis[1]` and `Me.Invis[2]` are not told apart, so observing them shows any invisibility as double invis.
+- Settings are in `scripts/config/boxhud/`. To keep your MacroQuest settings, copy `boxhud-settings-<name>.lua` from MacroQuest's `config` folder to it.
+
+To build the add-on, run `python tools/make_hailstone_addon.py --client <hailstone-client> --out <release folder>`. The differences are in `utils/client.lua` and `utils/peers.lua`. `tests/multiclient.lua` tests several characters outside the game.
+
 # Usage
 
 Run the script with:

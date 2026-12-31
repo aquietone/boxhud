@@ -5,6 +5,7 @@ local Window = require 'classes.config.window'
 local utils = require 'utils.utils'
 local state = require 'state'
 local lfs = require 'lfs'
+local client = require 'utils.client'
 
 --- @type Mq
 local mq = require 'mq'
@@ -39,6 +40,10 @@ local function ValidateOptionalSettings()
             return false
         end
         state.PeerSource = state.Settings['PeerSource']
+        if client.isHailstone() and state.PeerSource == 'netbots' then
+            print_err('There is no MQ2NetBots on Hailstone, using PeerSource \'dannet\'. NetBots properties stay empty.')
+            state.PeerSource = 'dannet'
+        end
     end
     if state.PeerSource == 'dannet' then
         state.IsUsingDanNet = true
@@ -61,7 +66,7 @@ local function ValidateOptionalSettings()
         end
     elseif state.PeerSource == 'netbots' then
         state.IsUsingNetBots = true
-        if table.getn(state.Settings['Windows']) > 1 then
+        if #state.Settings['Windows'] > 1 then
             print_err('NetBots only supports 1 window')
             return false
         end
@@ -154,7 +159,32 @@ local function ValidateSettings()
     end
 end
 
+-- Hailstone scripts write only below mq.configDir, which is this script's own folder, and only with mq.pickle.
+local function LoadHailstoneSettings(settings_path)
+    if utils.FileExists(settings_path) then
+        print_msg('Loading settings from file: %s', settings_file)
+        state.Settings = assert(loadfile(settings_path))()
+        return
+    end
+    print_msg('Loading default settings from file: boxhud-settings')
+    local defaults = require 'settings.boxhud-settings'
+    -- Hailstone runs no macros
+    for idx = #defaults.Tabs, 1, -1 do
+        if defaults.Tabs[idx].Name == 'Macros' then table.remove(defaults.Tabs, idx) end
+    end
+    for _, name in ipairs({'Macro', 'Paused', 'Pause', 'End'}) do defaults.Columns[name] = nil end
+    for _, name in ipairs({'Macro.Name', 'Macro.Paused'}) do defaults.Properties[name] = nil end
+    state.Settings = defaults
+    mq.pickle(settings_path, defaults)
+end
+
 s.LoadSettings = function(arg)
+    if client.isHailstone() then
+        settings_file = arg[1] or string.format('boxhud-settings-%s.lua', string.lower(state.MyName))
+        LoadHailstoneSettings(string.format('%s/%s', mq.configDir, settings_file))
+        ValidateSettings()
+        return
+    end
     -- cleanup files
     for file in lfs.dir(string.format('%s/boxhud/settings', mq.luaDir)) do
         if file ~= '.' and file ~= '..' and file:find('boxhud%-settings%-.*%.lua') then

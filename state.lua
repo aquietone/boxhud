@@ -5,10 +5,11 @@ Leftover stuff i didn't squeeze into a class somewhere, mostly shared info
 accessed from several places.
 --]]
 local state = {
-    Version = '2.8.0',
+    Version = '2.9.0',
 
     -- Get name once at startup so we don't get name while dead or anything weird
     MyName = mq.TLO.Me.CleanName(),
+    Server = mq.TLO.EverQuest.Server(),
 
     -- Destination for content loaded from boxhud-settings.lua
     Settings = {},

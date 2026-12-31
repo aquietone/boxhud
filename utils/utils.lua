@@ -1,6 +1,8 @@
 --- @type Mq
 local mq = require 'mq'
 local state = require 'state'
+local client = require 'utils.client'
+local unpack = table.unpack or unpack
 
 function print_msg(msg, ...) printf('\at[\ayBOXHUD\at] \at' .. msg, ...) end
 function print_err(msg, ...) printf('\at[\ayBOXHUD\at] \ar' .. msg, ...) end
@@ -8,8 +10,7 @@ function print_err(msg, ...) printf('\at[\ayBOXHUD\at] \ar' .. msg, ...) end
 local utils = {}
 
 utils.FileExists = function(path)
-    local f = io.open(path, "r")
-    if f ~= nil then io.close(f) return true else return false end
+    return client.fileExists(path)
 end
 
 utils.CopyFile = function(source, dest)
@@ -70,6 +71,13 @@ end
 
 -- Load required plugins
 utils.PluginCheck = function()
+    if client.isHailstone() then
+        -- MQ2DanNet is optional here, see utils/peers.lua. There is no MQ2EQBC or MQ2NetBots.
+        if mq.TLO.Plugin('MQ2DanNet').IsLoaded() and mq.TLO.DanNet.FullNames() then
+            mq.cmd('/dnet fullnames off')
+        end
+        return
+    end
     if state.IsUsingDanNet then
         if not mq.TLO.Plugin('mq2dannet').IsLoaded() then
             print_msg("Plugin \ayMQ2DanNet\ax is required. Loading it now.")
@@ -93,7 +101,7 @@ utils.PluginCheck = function()
 end
 
 utils.GetZonePeerGroup = function()
-    local zoneName = mq.TLO.Zone.ShortName()
+    local zoneName = mq.TLO.Zone.ShortName() or ''
     if zoneName:find('_') then
         return string.format('zone_%s', zoneName)
     else
@@ -102,6 +110,8 @@ utils.GetZonePeerGroup = function()
 end
 
 utils.GetGroupPeerGroup = function ()
+    -- An ungrouped character is a group of its own, or all of them would be one group
+    if client.isHailstone() and not mq.TLO.Group.Leader() then return 'ungrouped_'..tostring(state.MyName):lower() end
     return ('group_%s_%s'):format(mq.TLO.EverQuest.Server(), (mq.TLO.Group.Leader() or ''):lower())
 end
 

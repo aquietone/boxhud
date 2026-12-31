@@ -1,6 +1,8 @@
 local Character = require 'classes.hud.character'
 local utils = require 'utils.utils'
 local state = require 'state'
+local client = require 'utils.client'
+local peers = require 'utils.peers'
 
 local mq = require 'mq'
 
@@ -12,7 +14,7 @@ function Character:shouldObserveProperty(propSettings)
         -- Does not care what the value is of the property, just that it is observed
         return true
     elseif propSettings.DependsOnValue then
-        local dependentValue = mq.TLO.DanNet(self.Name).Observe(propSettings.DependsOnName)()
+        local dependentValue = peers.observe(self.Name, propSettings.DependsOnName)
         if dependentValue then
             if not propSettings.Inverse and propSettings.DependsOnValue:lower():find(dependentValue:lower()) then
                 -- The value of the dependent property matches
@@ -28,7 +30,7 @@ end
 
 -- Return whether or not a property is observed for a toon
 function Character:isObserverSet(propName)
-    return not mq.TLO.DanNet(self.Name)() or mq.TLO.DanNet(self.Name).ObserveSet(propName)()
+    return not peers.exists(self.Name) or peers.isSet(self.Name, propName)
 end
 
 -- Return whether or not all expected observers are set for a toon 
@@ -61,8 +63,10 @@ function Character:addObserver(propName, propSettings)
             --    self:removeObserver(propName, true)
             --end
             if not self:isObserverSet(propName) then
-                mq.cmdf('/dobserve %s -q "%s"', self.Name, propName)
-                mq.delay(1000, function() return self:isObserverSet(propName) end)
+                peers.add(self.Name, propName)
+                if not self:isObserverSet(propName) then
+                    mq.delay(1000, function() return self:isObserverSet(propName) end)
+                end
             end
             if self.Observers[propName] ~= 'ERR' then
                 self.Observers[propName] = true
@@ -74,8 +78,8 @@ end
 function Character:removeObserver(propName, force)
     -- Drop the observation if it is set
     if self.Observers[propName] or force then
-        if force or mq.TLO.DanNet(self.Name).ObserveSet(propName)() then
-            mq.cmdf('/dobserve %s -q "%s" -drop', self.Name, propName)
+        if force or peers.isSet(self.Name, propName) then
+            peers.drop(self.Name, propName)
             local verifyStartTime = os.time()
             while self:isObserverSet(propName) do
                 mq.delay(100)
@@ -218,7 +222,7 @@ end
 function Character:drawCmdButton(label, action)
     if ImGui.SmallButton(label) then
         ImGui.CloseCurrentPopup()
-        mq.cmdf(action, self.Name)
+        peers.command(action:format(self.Name))
     end
 end
 
@@ -226,9 +230,9 @@ function Character:drawTargetButton(label)
     if ImGui.SmallButton(label) then
         ImGui.CloseCurrentPopup()
         if mq.TLO.Spawn('pc ='..self.Name)() then
-            mq.cmdf('/mqt pc =%s', self.Name)
+            client.target('pc ='..self.Name)
         elseif mq.TLO.Spawn('pccorpse ="'..self.Name..'\'s Corpse"')() then
-            mq.cmdf('/mqt pccorpse ="%s\'s Corpse"', self.Name)
+            client.target('pccorpse ="'..self.Name..'\'s Corpse"')
         end
     end
 end
@@ -284,7 +288,7 @@ function Character:drawContextMenu()
         if selected then
             print_msg('Sending command: \ag/dex '..self:getDisplayName()..' '..textInput)
             ImGui.CloseCurrentPopup()
-            mq.cmdf('/dex %s %s', self.Name, textInput)
+            peers.command('/dex '..self.Name..' '..textInput)
         end
         ImGui.EndPopup()
     end
@@ -321,7 +325,7 @@ function Character:drawNameButton()
     end
 
     if ImGui.SmallButton(buttonText..'##'..self.Name) then
-        mq.cmdf('/squelch /dex %s /foreground', self.Name)
+        peers.command('/squelch /dex '..self.Name..' /foreground')
     end
     ImGui.PopStyleColor(1)
     self:drawContextMenu()
@@ -356,7 +360,7 @@ end
 
 function Character:drawColumnButton(columnName, columnAction)
     if ImGui.SmallButton(columnName..'##'..self.Name) then
-        if self.Name == mq.TLO.Me.Name():lower() and columnAction:find('/dex #botName# ') ~= -1 then
+        if self.Name == (state.MyName or ''):lower() and columnAction:find('/dex #botName# ') ~= -1 then
             -- don't noparse or dex if the command would just be sent to ourself
             state.StoredCommand = columnAction:gsub('/dex #botName# ', ''):gsub('/noparse ', '')
         else
@@ -382,7 +386,7 @@ function Character:updateCharacterProperties(currTime, peerGroup)
     for propName, propSettings in pairs(state.Settings.Properties) do
         if propSettings.Type == 'Observed' then
             if self:shouldObserveProperty(propSettings) and self.Observers[propName] == true then
-                local obsValue = mq.TLO.DanNet(self.Name).Observe(propName)()
+                local obsValue = peers.observe(self.Name, propName)
                 properties[propName] = obsValue or ''
             elseif self.Observers[propName] == 'ERR' then
                 properties[propName] = 'ERR'
@@ -418,7 +422,8 @@ function Character:updateCharacterProperties(currTime, peerGroup)
     end
 
     if peerGroup ~= 'zone' then
-        properties.BotInZone = properties['Me.ID'] ~= 0
+        -- nil on Hailstone when there is no such spawn
+        properties.BotInZone = (properties['Me.ID'] or 0) ~= 0
     else
         properties.BotInZone = true
     end
@@ -431,8 +436,10 @@ function Character:updateCharacterProperties(currTime, peerGroup)
         properties['Me.Invis'] = properties['Me.Invis'] + 2
     end
     properties.lastUpdated = currTime
-    if properties[state.ClassVar] and not self.ClassName then
-        self.ClassName = properties[state.ClassVar]:lower()
+    local className = properties[state.ClassVar]
+    -- '' until the first value arrives
+    if className and className ~= '' and className ~= 'NULL' and not self.ClassName then
+        self.ClassName = className:lower()
     end
     --self.Properties = properties
 end

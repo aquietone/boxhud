@@ -2,17 +2,19 @@ local Character = require 'classes.hud.character'
 local WindowState = require 'classes.hud.windowstate'
 local utils = require 'utils.utils'
 local state = require 'state'
+local peers = require 'utils.peers'
 
 --- @type Mq
 local mq = require 'mq'
 
 function WindowState:refreshPeers()
     self.PeerRefreshCount = self.PeerRefreshCount + 1
-    if self.PeerRefreshCount < 20 then
+    if self.PeerRefreshCount < 20 and self.PeerGeneration == peers.generation then
         -- default interval .25, refresh peers every 20 loops, so every 5 seconds
         return
     else
         self.PeerRefreshCount = 0
+        self.PeerGeneration = peers.generation
     end
     local windowSettings = state.Settings.Windows[self.Name]
     if windowSettings.PeerGroup == 'zone' then
@@ -24,7 +26,7 @@ function WindowState:refreshPeers()
     end
     local t = {}
     if state.PeerSource == 'dannet' then
-        t = utils.Split(mq.TLO.DanNet.Peers(self.PeerGroup)())
+        t = peers.list(self.PeerGroup)
     else
         t = utils.Split(mq.TLO.NetBots.Client(), ' ')
     end

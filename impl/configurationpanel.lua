@@ -9,7 +9,7 @@ local ConfigurationPanel = require 'classes.config.configurationpanel'
 local state = require 'state'
 local settings = require 'settings.settings'
 local library = require 'library'
-local filedialog = require 'utils.imguifiledialog'
+local filedialog = require 'utils.ImGuiFileDialog'
 
 function ConfigurationPanel:drawDisplaySettingsSelector()
     ImGui.PushStyleColor(ImGuiCol.Text, 1, 1, 1, 1)

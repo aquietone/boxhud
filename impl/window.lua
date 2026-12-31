@@ -6,6 +6,8 @@ local helpers = require 'utils.uihelpers'
 local utils = require 'utils.utils'
 local state = require 'state'
 local settings = require 'settings.settings'
+local client = require 'utils.client'
+local peers = require 'utils.peers'
 
 local adminPeerSelected = 0
 math.randomseed(os.time())
@@ -177,7 +179,7 @@ function Window:drawTabs()
         end
 
         -- Admin tab only allows resetting observers, so only show if dannet is being used
-        if state.IsUsingDanNet then
+        if state.IsUsingDanNet and not peers.usingActors then
             if ImGui.BeginTabItem('Admin') then
                 ImGui.Text('DanNet Peer Group: ')
                 ImGui.SameLine()
@@ -210,10 +212,12 @@ function Window:drawTabs()
                         print_msg('Drop observed property \ay%s\ax for: \ay%s', state.AdminPeerItem, state.AdminPeerName)
                     end
                 end
-                ImGui.Separator()
-                ImGui.TextColored(1, 0, 0, 1, 'BEWARE!')
-                if ImGui.Button('Restart Boxhud and Reload DanNet') then
-                    mq.cmdf('/multiline | /dga %s /multiline ; /plugin dannet unload noauto; /timed 10 /plugin dannet load noauto ; | /lua stop boxhud | /timed 20 /lua run boxhud |', state.WindowStates[self.Name].PeerGroup)
+                if not client.isHailstone() then
+                    ImGui.Separator()
+                    ImGui.TextColored(1, 0, 0, 1, 'BEWARE!')
+                    if ImGui.Button('Restart Boxhud and Reload DanNet') then
+                        mq.cmdf('/multiline | /dga %s /multiline ; /plugin dannet unload noauto; /timed 10 /plugin dannet load noauto ; | /lua stop boxhud | /timed 20 /lua run boxhud |', state.WindowStates[self.Name].PeerGroup)
+                    end
                 end
                 ImGui.EndTabItem()
             end

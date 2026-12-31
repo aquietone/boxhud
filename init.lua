@@ -1,5 +1,5 @@
 --[[
-boxhud.lua 2.8.0 -- aquietone
+boxhud.lua 2.9.0 -- aquietone
 https://www.redguides.com/community/resources/boxhud.2088/
 
 Recreates the traditional MQ2NetBots/MQ2HUD based HUD with a DanNet observer
@@ -24,6 +24,9 @@ Usage:  /lua run boxhud [settings.lua]
         /bhadmin anon - toggle showing names or class names in the Name column
         /bhhelp    - Display help output
         /bhversion - Display the running version
+
+On Hailstone without MQ2DanNet, every character to be shown must run boxhud too:
+        /lua run boxhud agent - share this character's data, without a window
 --]]
 --- @type Mq
 local mq = require 'mq'
@@ -41,6 +44,10 @@ if not lfs then
     mq.exit()
 end
 
+local client = require 'utils.client'
+-- The character's name is read when state is loaded
+while client.isZoning() do mq.delay(100) end
+
 local WindowState = require 'classes.hud.windowstate'
 local ConfigurationPanel = require 'classes.config.configurationpanel'
 require 'impl.window'
@@ -54,6 +61,7 @@ require 'impl.configurationpanel'
 local utils = require 'utils.utils'
 local settings = require 'settings.settings'
 local state = require 'state'
+local peers = require 'utils.peers'
 
 local arg = {...}
 
@@ -65,7 +73,7 @@ local terminate = false
 -- Stores all live observed toon information that will be displayed
 local adminMode = false
 
-if utils.FileExists(mq.luaDir..'/boxhud.lua') then
+if not client.isHailstone() and utils.FileExists(mq.luaDir..'/boxhud.lua') then
     os.remove(mq.luaDir..'/boxhud.lua')
 end
 
@@ -81,6 +89,7 @@ local HUDGUI = function()
             if window.pos then ImGui.SetNextWindowPos(ImVec2(window.pos.x, window.pos.y), ImGuiCond.Once) end
             if window.size then ImGui.SetNextWindowSize(ImVec2(window.size.w, window.size.h), ImGuiCond.Once) end
         end
+        if client.isHailstone() and not window.size then ImGui.SetNextWindowSize(ImVec2(460, 177), ImGuiCond.Once) end
         if state.WindowStates[window.Name] and state.WindowStates[window.Name].Peers then
             local windowVisibleName = 'Box HUD'
             if window.Name ~= 'default' then
@@ -127,6 +136,8 @@ local Admin = function(action, name)
                 char:manageObservers(true)
                 char:manageObservers(false)
             end
+        elseif not state.Characters[name] then
+            print_err('No such character: \ay%s', name)
         else
             print_msg('Resetting observed properties for: \ay%s', name)
             state.Characters[name]:manageObservers(true)
@@ -175,8 +186,9 @@ local function CleanupStaleData(currTime)
 end
 
 local function SendCommand()
-    mq.cmd(state.StoredCommand)
+    local command = state.StoredCommand
     state.StoredCommand = nil
+    peers.command(command)
 end
 
 local function SetupWindowStates()
@@ -196,7 +208,28 @@ local function CheckGameState()
     end
 end
 
+-- Only shares this character's data with the boxhud windows of the others
+local function agent()
+    mq.bind('/bhversion', ShowVersion)
+    mq.bind('/boxhudend', function() terminate = true end)
+    print_msg('Sharing data without a window. End with \ag/boxhudend')
+    while not terminate do
+        CheckGameState()
+        peers.pulse()
+        mq.delay(state.RefreshInterval)
+    end
+end
+
 local function main()
+    if not peers.start() then
+        print_err('Could not register with actors, ending script')
+        return
+    end
+    if arg[1] == 'agent' then
+        if peers.usingActors then return agent() end
+        print_msg('MQ2DanNet shares this character\'s data, no agent is needed.')
+        return
+    end
     settings.LoadSettings(arg)
     utils.PluginCheck()
     SetupBindings()
@@ -213,6 +246,11 @@ local function main()
     -- Main run loop to populate observed property data of toons
     while not terminate do
         CheckGameState()
+        while client.isZoning() do
+            peers.pulse()
+            mq.delay(100)
+        end
+        peers.pulse()
         if state.StoredCommand then
             SendCommand()
         end
