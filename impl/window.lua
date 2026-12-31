@@ -8,6 +8,7 @@ local state = require 'state'
 local settings = require 'settings.settings'
 local client = require 'utils.client'
 local peers = require 'utils.peers'
+local theme = utils.loadTheme()
 
 local adminPeerSelected = 0
 math.randomseed(os.time())
@@ -224,7 +225,10 @@ function Window:drawTabs()
         end
 
         if ImGui.BeginTabItem('Configuration##'..self.Name) then
+            local currentSize = ImGui.GetWindowSizeVec()
+            ImGui.SetWindowSize(currentSize.x, -1)
             state.WindowStates[self.Name].ConfigPanel:draw()
+            ImGui.SetWindowSize(currentSize.x, currentSize.y)
             ImGui.EndTabItem()
         end
         ImGui.EndTabBar()
@@ -254,6 +258,9 @@ function WindowInput:toWindow()
     window.Locked = self.Locked
     window.SavePos = self.SavePos
     window.OverrideWindowName = self.OverrideWindowName
+    window.RoundedEdges = self.RoundedEdges
+    window.AutoScaleHeight = self.AutoScaleHeight
+    window.Theme = self.Theme
     return window
 end
 
@@ -274,6 +281,9 @@ function WindowInput:fromWindow(window)
     o.Locked = window.Locked
     o.SavePos = window.SavePos
     o.OverrideWindowName = window.OverrideWindowName
+    o.RoundedEdges = window.RoundedEdges
+    o.AutoScaleHeight = window.AutoScaleHeight
+    o.Theme = window.Theme
     return o
 end
 
@@ -373,4 +383,36 @@ function Window:draw(configPanel)
             ImGui.TextColored(0, 1, 0, 1, tab)
         end
     end
+end
+
+---@return integer, integer -- returns the new counter values 
+function Window:drawTheme()
+    local StyleCounter = 0
+    local ColorCounter = 0
+    for tID, tData in pairs(theme.Theme) do
+        if tData.Name == self.Theme then
+            for pID, cData in pairs(tData.Color) do
+                local color = client.themeColor(pID, cData.PropertyName)
+                if color then
+                    ImGui.PushStyleColor(color, ImVec4(cData.Color[1], cData.Color[2], cData.Color[3], cData.Color[4]))
+                    ColorCounter = ColorCounter + 1
+                end
+            end
+            if tData['Style'] ~= nil then
+                if next(tData['Style']) ~= nil then
+                    for sID, sData in pairs (tData.Style) do
+                        local style = client.themeStyle(sID, sData.PropertyName)
+                        if style and sData.Size ~= nil then
+                            ImGui.PushStyleVar(style, sData.Size)
+                            StyleCounter = StyleCounter + 1
+                        elseif style and sData.X ~= nil then
+                            ImGui.PushStyleVar(style, sData.X, sData.Y)
+                            StyleCounter = StyleCounter + 1
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return ColorCounter, StyleCounter
 end

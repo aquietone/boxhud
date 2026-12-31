@@ -1,5 +1,5 @@
 --[[
-boxhud.lua 2.9.0 -- aquietone
+boxhud.lua 2.10.0 -- aquietone
 https://www.redguides.com/community/resources/boxhud.2088/
 
 Recreates the traditional MQ2NetBots/MQ2HUD based HUD with a DanNet observer
@@ -89,7 +89,13 @@ local HUDGUI = function()
             if window.pos then ImGui.SetNextWindowPos(ImVec2(window.pos.x, window.pos.y), ImGuiCond.Once) end
             if window.size then ImGui.SetNextWindowSize(ImVec2(window.size.w, window.size.h), ImGuiCond.Once) end
         end
-        if client.isHailstone() and not window.size then ImGui.SetNextWindowSize(ImVec2(460, 177), ImGuiCond.Once) end
+        client.setWindowSize(window)
+        local colorCount, styleCount = window:drawTheme()
+        local doPopRounding = false
+        if window.RoundedEdges then
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 10)
+            doPopRounding = true
+        end
         if state.WindowStates[window.Name] and state.WindowStates[window.Name].Peers then
             local windowVisibleName = 'Box HUD'
             if window.Name ~= 'default' then
@@ -107,6 +113,11 @@ local HUDGUI = function()
                     ImGui.SetWindowSize(460, 177)
                     window.size = {w=460, h=177}
                 else
+                    if window.AutoScaleHeight then
+                        local currentSize = ImGui.GetWindowWidth()
+                        local height = math.max(160, 25*(#state.WindowStates[window.Name].Peers or 0)+40)
+                        ImGui.SetWindowSize(currentSize, height)
+                    end
                     window.size = {w=curWidth, h=curHeight}
                 end
                 local curPos = ImGui.GetWindowPosVec()
@@ -115,6 +126,9 @@ local HUDGUI = function()
             end
             ImGui.End()
         end
+        if colorCount > 0 then ImGui.PopStyleColor(colorCount) end
+        if styleCount > 0 then ImGui.PopStyleVar(styleCount) end
+        if doPopRounding then ImGui.PopStyleVar(1) end
     end
 end
 

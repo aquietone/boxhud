@@ -32,6 +32,7 @@ What is different there:
 - As with DanNet, the other boxhud clients can run any command on a character. It runs with boxhud's permissions.
 - There are no macros, so the default settings have no Macros tab. MQ2NetBots does not exist, so NetBots properties stay empty.
 - `Me.Invis[1]` and `Me.Invis[2]` are not told apart, so observing them shows any invisibility as double invis.
+- Themes: a `MyThemeZ.lua` is read from the same folder as the settings, and has to be plain data. Colors and styles which Hailstone does not have are skipped.
 - Settings are in `scripts/config/boxhud/`. To keep your MacroQuest settings, copy `boxhud-settings-<name>.lua` from MacroQuest's `config` folder to it.
 
 To build the add-on, run `python tools/make_hailstone_addon.py --client <hailstone-client> --out <release folder>`. The differences are in `utils/client.lua` and `utils/peers.lua`. `tests/multiclient.lua` tests several characters outside the game.

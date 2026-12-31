@@ -7,18 +7,19 @@ local state = require 'state'
 local lfs = require 'lfs'
 local client = require 'utils.client'
 
+
+
 --- @type Mq
 local mq = require 'mq'
 
 local s = {}
-
 local settings_file = nil
 
 local function ValidateOptionalSettings()
     if not state.Settings['Windows'] then
         print_msg('No windows defined, adding default')
         state.Settings['Windows'] = {
-            ['default'] = Window({Name='default',Tabs={},Transparency=false,TitleBar=false,pos={x=400,y=400},size={w=460,h=177},Locked=false,SavePos=true,OverrideWindowName=false})
+            ['default'] = Window({Name='default',Tabs={},Transparency=false,TitleBar=false,pos={x=400,y=400},size={w=460,h=177},Locked=false,SavePos=true,OverrideWindowName=false,AutoScaleHeight=false,RoundedEdges=false})
         }
         for _,tab in ipairs(state.Settings['Tabs']) do
             table.insert(state.Settings['Windows']['default']['Tabs'], tab['Name'])

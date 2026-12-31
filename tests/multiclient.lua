@@ -62,13 +62,20 @@ local function newClient(name, class, args)
         local known = { GetContentRegionAvail = 1, GetCursorPos = 1, GetWindowSize = 1, GetWindowPos = 1, GetMousePos = 1, CalcTextSize = 1 }
         if known[k] then return function() return 100, 100 end end
         if k == 'GetCursorPosX' or k == 'GetFrameCount' then return function() return 1 end end
-        local gone = { Combo = 1, RadioButton = 1, GetFontSize = 1, GetWindowWidth = 1, GetWindowHeight = 1, GetWindowPosVec = 1, IsWindowDocked = 1,
+        local gone = { Combo = 1, RadioButton = 1, GetFontSize = 1, GetWindowWidth = 1, GetWindowHeight = 1, GetWindowPosVec = 1, GetWindowSizeVec = 1, IsWindowDocked = 1,
             SetWindowSize = 1, SetItemAllowOverlap = 1, GetScrollX = 1, GetColumnWidth = 1, GetMouseDragDelta = 1, TabBarFlags = 1, ColorEditFlags = 1 }
         if gone[k] then return nil end
         if k:find('^Begin') and not k:find('Popup') and not k:find('DragDrop') then return function() return true end end
         return function() return false end
     end })
     ui.Begin = function(_, open) return open, true end
+    -- what is pushed has to be popped, and to exist
+    c.colors, c.styles, c.pushed = 0, 0, 0
+    ui.PushStyleColor = function(id) assert(type(id) == 'number', 'no such color: ' .. tostring(id)) c.colors, c.pushed = c.colors + 1, c.pushed + 1 end
+    ui.PopStyleColor = function(n) c.colors = c.colors - (n or 1) end
+    ui.PushStyleVar = function(id) assert(type(id) == 'number', 'no such style: ' .. tostring(id)) c.styles = c.styles + 1 end
+    ui.PopStyleVar = function(n) c.styles = c.styles - (n or 1) end
+    ui.SetNextWindowSize = function(size) c.size = size end
     ui.Text = function(t) c.texts[#c.texts + 1] = tostring(t) end
     ui.SmallButton = function(label)
         c.texts[#c.texts + 1] = label
@@ -81,6 +88,20 @@ local function newClient(name, class, args)
     ui.InputTextWithHint = ui.InputText
 
     local flags = setmetatable({}, { __index = function() return 0 end })
+    local function enum(names)
+        local e, n = {}, 0
+        for name in names:gmatch('%w+') do n = n + 1 e[name] = n end
+        return e
+    end
+    -- the names which Hailstone has, of those that the themes use
+    local col = enum('Text TextDisabled WindowBg ChildBg PopupBg Border BorderShadow FrameBg FrameBgHovered FrameBgActive TitleBg TitleBgActive '
+        .. 'TitleBgCollapsed MenuBarBg ScrollbarBg ScrollbarGrab ScrollbarGrabHovered ScrollbarGrabActive CheckMark SliderGrab SliderGrabActive '
+        .. 'Button ButtonHovered ButtonActive Header HeaderHovered HeaderActive Separator SeparatorHovered SeparatorActive ResizeGrip '
+        .. 'ResizeGripHovered ResizeGripActive Tab TabHovered TabSelected TabDimmed TabDimmedSelected PlotHistogram PlotHistogramHovered '
+        .. 'TableHeaderBg TableBorderStrong TableBorderLight TableRowBg TableRowBgAlt TextSelectedBg DragDropTarget NavCursor ModalWindowDimBg')
+    local var = enum('WindowPadding FramePadding ItemSpacing FrameRounding WindowBorderSize WindowRounding ChildRounding ChildBorderSize '
+        .. 'PopupRounding PopupBorderSize FrameBorderSize ItemInnerSpacing CellPadding ScrollbarSize ScrollbarRounding GrabMinSize GrabRounding '
+        .. 'TabRounding TabBarBorderSize')
     local loaded = { mq = mq, ImGui = ui, lfs = { attributes = function(p) return c.saved[p] and 'file' or nil end },
         ['mq.icons'] = setmetatable({}, { __index = function() return '*' end }) }
     loaded['mq.PackageMan'] = { Require = function() return loaded.lfs end }
@@ -90,9 +111,9 @@ local function newClient(name, class, args)
             bus[#bus + 1] = { to = header.character, from = name, message = message }
         end }
     end }
-    for k, v in pairs({ ImGui = ui, ImGuiWindowFlags = flags, ImGuiCond = flags, ImGuiCol = flags, ImGuiTableFlags = flags,
-        ImGuiTableColumnFlags = flags, ImGuiStyleVar = flags, ImGuiInputTextFlags = flags, ImGuiTreeNodeFlags = flags, ImGuiSelectableFlags = flags, ImGuiSortDirection = { Ascending = 1 },
-        ImVec2 = function(x, y) return { x = x, y = y } end, bit32 = { bor = function() return 0 end },
+    for k, v in pairs({ ImGui = ui, ImGuiWindowFlags = flags, ImGuiCond = flags, ImGuiCol = col, ImGuiTableFlags = flags,
+        ImGuiTableColumnFlags = flags, ImGuiStyleVar = var, ImGuiInputTextFlags = flags, ImGuiTreeNodeFlags = flags, ImGuiSelectableFlags = flags, ImGuiSortDirection = { Ascending = 1 },
+        ImVec2 = function(x, y) return { x = x, y = y } end, ImVec4 = function(x, y, z, w) return { x = x, y = y, z = z, w = w } end, bit32 = { bor = function() return 0 end },
         print = function() end, printf = function(f, ...) c.texts[#c.texts + 1] = f:format(...) end,
         string = string, table = table, math = math, coroutine = coroutine, pairs = pairs, ipairs = ipairs, next = next, type = type,
         tostring = tostring, tonumber = tonumber, setmetatable = setmetatable, getmetatable = getmetatable, select = select,
@@ -218,6 +239,24 @@ clients[2] = newClient('Bob', 'WAR')
 clients[4] = nil
 advance(3000)
 check('a restarted client returns with values', draw(a):find('Bob##bob', 1, true) and state.Characters.bob.Properties['Me.PctHPs'] == '80')
+
+-- themes, rounded edges and the height
+local window = state.Settings.Windows.default
+a.pushed = 0
+draw(a)
+local plain = a.pushed
+for _, theme in pairs(a.require('utils.utils').loadTheme().Theme) do
+    window.Theme, window.RoundedEdges, a.pushed = theme.Name, true, 0
+    draw(a)
+    check('theme ' .. theme.Name .. ' is drawn', a.pushed - plain > 40)
+    check('and everything of it popped', a.colors == 0 and a.styles == 0)
+end
+window.AutoScaleHeight, window.size = true, { w = 300, h = 100 }
+draw(a)
+check('the height fits, the width stays', a.size.x == 300 and a.size.y == 160)
+for i = 1, 20 do a.require('state').WindowStates.default.Peers[i] = 'alice' end
+draw(a)
+check('more characters, more height', a.size.y == 540)
 
 e.binds['/boxhudend']()
 advance(500)

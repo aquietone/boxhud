@@ -9,6 +9,17 @@ function print_err(msg, ...) printf('\at[\ayBOXHUD\at] \ar' .. msg, ...) end
 
 local utils = {}
 
+local theme = nil
+local themeFile = mq.configDir..'/MyThemeZ.lua'
+function utils.loadTheme()
+    if theme then return theme end
+    if utils.FileExists(themeFile) then
+        theme = client.loadThemeFile(themeFile)
+    end
+    theme = theme or require('settings.themes')
+    return theme
+end
+
 utils.FileExists = function(path)
     return client.fileExists(path)
 end

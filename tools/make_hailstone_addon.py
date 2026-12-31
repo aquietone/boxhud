@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FILES = ["init.lua", "library.lua", "state.lua", "LICENSE", "README.md", "CHANGELOG",
-         "classes", "impl", "settings/settings.lua", "settings/boxhud-settings.lua", "utils"]
+         "classes", "impl", "settings/settings.lua", "settings/boxhud-settings.lua", "settings/themes.lua", "utils"]
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument("--client", required=True)

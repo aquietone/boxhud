@@ -39,7 +39,48 @@ function client.target(search)
     mq.cmdf('%s %s', client.isHailstone() and '/target' or '/mqt', search)
 end
 
+-- The peers of a window, for its height
+local state = require 'state'
+local function autoHeight(window)
+    local windowState = state.WindowStates[window.Name]
+    return math.max(160, 25 * (windowState and windowState.Peers and #windowState.Peers or 0) + 40)
+end
+
+-- Hailstone cannot size a window once it is begun, so this does it before
+function client.setWindowSize(window)
+    if not client.isHailstone() then return end
+    if window.AutoScaleHeight then
+        ImGui.SetNextWindowSize(ImVec2(window.size and window.size.w or 460, autoHeight(window)), ImGuiCond.Always)
+    elseif not window.size then
+        ImGui.SetNextWindowSize(ImVec2(460, 177), ImGuiCond.Once)
+    end
+end
+
+-- Themes number their colors and styles as MacroQuest's ImGui does. Hailstone's has other numbers, so there the name
+-- decides, and what it does not have is left out (nil).
+function client.themeColor(id) return id end
+function client.themeStyle(id) return id end
+function client.loadThemeFile(path) return dofile(path) end
+
 if not client.isHailstone() then return client end
+
+local newNames = { TabActive = 'TabSelected', TabUnfocused = 'TabDimmed', TabUnfocusedActive = 'TabDimmedSelected', NavHighlight = 'NavCursor' }
+local colors, styles = ImGuiCol, ImGuiStyleVar
+function client.themeColor(_, name)
+    return name and (colors[name] or colors[newNames[name] or name])
+end
+
+-- settings/themes.lua uses these as keys, and a missing one would be an error there: it gets its name instead
+ImGuiCol = setmetatable({}, { __index = function(_, name) return colors[name] or name end })
+ImGuiStyleVar = setmetatable({}, { __index = function(_, name) return styles[name] or name end })
+function client.themeStyle(_, name) return name and styles[name] end
+
+-- Hailstone runs files of the config folder without any globals, so only plain data can be loaded
+function client.loadThemeFile(path)
+    local ok, theme = pcall(dofile, path)
+    if ok and type(theme) == 'table' and type(theme.Theme) == 'table' then return theme end
+    printf('\at[\ayBOXHUD\at] \arCould not load %s, using the default themes', path)
+end
 
 ------------------------------------ ImGui on Hailstone
 -- The script uses the global ImGui, so that is replaced by a table which adds what is missing or takes other arguments.
@@ -53,9 +94,10 @@ local missing = {}
 function missing.GetFontSize() return 14 end
 function missing.GetWindowWidth() return (real.GetWindowSize()) end
 function missing.GetWindowHeight() return (select(2, real.GetWindowSize())) end
+function missing.GetWindowSizeVec() return ImVec2(real.GetWindowSize()) end
 function missing.GetWindowPosVec() return ImVec2(real.GetWindowPos()) end
 function missing.IsWindowDocked() return false end
-function missing.SetWindowSize() end -- init.lua sets the size before Begin instead
+function missing.SetWindowSize() end -- client.setWindowSize does it before Begin instead
 function missing.SetItemAllowOverlap() end
 function missing.GetScrollX() return 0 end
 -- Only used at the start of a table cell, where the space left is the column's width
