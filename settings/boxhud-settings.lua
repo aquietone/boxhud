@@ -5,6 +5,9 @@ Settings file for boxhud.lua script.
                           - dannet
                           - netbots
 
+- UseActors:            Hailstone only. true to get peers over actors instead of MQ2DanNet. Every character to be shown
+                        then has to run boxhud, or "/lua run boxhud agent" for no window.
+
 - DanNetPeerGroup:      DanNet group to load peer data from. Options:
   PeerGroup(deprecated)   - all: The All peer group
                           - zone: The zone_servername_zonename peer group
@@ -67,6 +70,7 @@ return {
     SchemaVersion = 2,
 
     PeerSource = 'dannet',
+    UseActors = false,
     DanNetPeerGroup = 'zone',
 
     RefreshInterval = 250,

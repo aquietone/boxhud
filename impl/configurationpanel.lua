@@ -2,6 +2,7 @@
 local mq = require 'mq'
 local utils = require 'utils.utils'
 local helpers = require 'utils.uihelpers'
+local client = require 'utils.client'
 local PropertyInput = require 'classes.inputs.propertyinput'
 local ColumnInput = require 'classes.inputs.columninput'
 local TabInput = require  'classes.inputs.tabinput'
@@ -253,6 +254,9 @@ function ConfigurationPanel:drawDisplaySettings()
     nameColumn['IncludeLevel'] = helpers.DrawCheckBox('Name includes Level: ', '##namewithlevel', nameColumn['IncludeLevel'], 'Check this box to toggle showing name and level together in the Name column.')
     window.Theme = DrawThemeComboBox('Theme', window.Theme, theme.Theme, false, 'Select a ThemeZ theme')
     theme.LoadTheme = window.Theme
+    if client.isHailstone() then
+        state.Settings.UseActors = helpers.DrawCheckBox('Use actors instead of DanNet: ', '##useactors', state.Settings.UseActors or false, 'Get characters over actors instead of MQ2DanNet. Every character to be shown then has to run "/lua run boxhud agent".\nSave, then restart boxhud for this to take effect.')
+    end
     ImGui.Separator()
     ImGui.Text('Column Text Colors:')
     local colors = state.Settings.Colors

@@ -1,9 +1,9 @@
 --[[
 Where the list of characters, their observed values and the commands sent to them come from.
 
-- MQ2DanNet: always on MacroQuest, and on Hailstone when a Hailstone build of MQ2DanNet is loaded.
-- actors: on Hailstone without MQ2DanNet. Each client on this PC runs boxhud (or "boxhud agent", without a window)
-  and answers the others, so only characters which run it are shown.
+- MQ2DanNet: the default. Only the character with the window runs boxhud.
+- actors: on Hailstone, with the setting UseActors or when MQ2DanNet is not loaded. Each client on this PC runs boxhud
+  (or "boxhud agent", without a window) and answers the others, so only characters which run it are shown.
 
 Messages, all with s = server name:
   hello { zone, group }     to everyone, every HELLO_INTERVAL and when either changes
@@ -227,8 +227,18 @@ end
 ------------------------------------
 
 local source = dannet
-if client.isHailstone() and not mq.TLO.Plugin('MQ2DanNet').IsLoaded() then
-    source = actor
-    peers.usingActors = true
+
+-- Called once, before start
+function peers.select(useActors)
+    if not client.isHailstone() then return end
+    if not useActors and not mq.TLO.Plugin('MQ2DanNet').IsLoaded() then
+        print_msg('\ayMQ2DanNet\ax is not loaded, using actors instead. Other characters have to run \ag/lua run boxhud agent\ax to be shown.')
+        useActors = true
+    end
+    if useActors then
+        source = actor
+        peers.usingActors = true
+    end
 end
-return setmetatable(peers, { __index = source })
+
+return setmetatable(peers, { __index = function(_, key) return source[key] end })

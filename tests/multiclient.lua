@@ -11,11 +11,41 @@ local function check(what, ok)
     if not ok then error('FAILED: ' .. what, 2) end
 end
 
+-- MQ2DanNet as its Hailstone build answers: names and groups in lower case, and observers set by /dobserve.
+-- c.observed is what this client observes: peer -> property -> true
+local function dannet(c)
+    local function peer(name)
+        for _, other in ipairs(clients) do
+            if other.dannet and not other.gone and other.name:lower() == name:lower() then return other end
+        end
+    end
+    local function value(v) return function() return v end end
+    return setmetatable({ FullNames = value(false), Peers = function(group)
+        local names = {}
+        for _, other in ipairs(clients) do
+            local zone = ('zone_%s_%s'):format(c.server, other.zone):lower()
+            local leader = other.leader and ('group_%s_%s'):format(c.server, other.leader):lower()
+            if other.dannet and not other.gone and (group:lower() == 'all' or group:lower() == zone or group:lower() == leader) then
+                names[#names + 1] = other.name:lower()
+            end
+        end
+        table.sort(names)
+        return value(names[1] and table.concat(names, '|') .. '|')
+    end }, { __call = function(_, name)
+        local other = peer(name)
+        local set = c.observed[name:lower()] or {}
+        return setmetatable({
+            Observe = function(property) return value(other and set[property] and (other.parse[property] or 'NULL') or nil) end,
+            ObserveSet = function(property) if other then return value(set[property] == true) end return value(nil) end,
+        }, { __call = function() return other and (c.server .. '_' .. name):lower() end })
+    end })
+end
+
 local function newClient(name, class, args)
-    local c = { name = name, sent = {}, texts = {}, press = nil, binds = {}, saved = {}, zone = 'poknowledge',
+    local c = { name = name, sent = {}, texts = {}, press = nil, binds = {}, saved = {}, zone = 'poknowledge', server = 'Test', observed = {},
         parse = { ['Me.Class.ShortName'] = class, ['Me.PctHPs'] = '80', ['Me.Level'] = '60', ['Me.PctMana'] = '50' } }
     local function values()
-        local v = { ['hailstone.nativenameplatemanager'] = true, ['macroquest.gamestate'] = 'INGAME', ['everquest.server'] = 'Test' }
+        local v = { ['hailstone.nativenameplatemanager'] = true, ['macroquest.gamestate'] = 'INGAME', ['everquest.server'] = c.server, ['plugin.isloaded'] = c.dannet == true }
         if not c.zoning then
             v['me'], v['me.name'], v['me.cleanname'], v['zone.shortname'] = name, name, name, c.zone
             v['group.leader'] = c.leader
@@ -24,7 +54,10 @@ local function newClient(name, class, args)
     end
     local function tlo(path)
         return setmetatable({}, {
-            __index = function(_, k) return tlo((path == '' and '' or path .. '.') .. k:lower()) end,
+            __index = function(_, k)
+                if path == '' and k == 'DanNet' and c.dannet then return dannet(c) end
+                return tlo((path == '' and '' or path .. '.') .. k:lower())
+            end,
             __call = function(self, search)
                 if search ~= nil then
                     local who = path == 'spawn' and tostring(search):match('^pc =(.+)$')
@@ -44,7 +77,14 @@ local function newClient(name, class, args)
     end
     local env = {}
     local mq = { TLO = tlo(''), configDir = '/config', luaDir = '/lua', imgui = {} }
-    mq.cmd = function(line) c.sent[#c.sent + 1] = line end
+    mq.cmd = function(line)
+        c.sent[#c.sent + 1] = line
+        local peer, property, drop = line:match('^/dobserve (%S+) %-q "(.-)"(.*)$')
+        if peer and c.dannet then
+            c.observed[peer] = c.observed[peer] or {}
+            c.observed[peer][property] = drop == '' or nil
+        end
+    end
     mq.cmdf = function(f, ...) mq.cmd(f:format(...)) end
     mq.gettime = function() return clock end
     mq.delay = function(ms, cond)
@@ -261,4 +301,66 @@ check('more characters, more height', a.size.y == 540)
 e.binds['/boxhudend']()
 advance(500)
 check('/boxhudend ends the agent', coroutine.status(e.thread) == 'dead')
+
+------------------------------------ MQ2DanNet
+local saved = copy(a.saved['/config/boxhud-settings-alice.lua'])
+saved.Windows = nil
+local function newWorld() clients, bus = {}, {} end
+-- A character which runs no boxhud, but has the plugin
+local function bystander(name, class)
+    local c = newClient(name, class)
+    c.thread, c.dannet, c.server = coroutine.create(function() end), true, '[] Project Lazarus'
+    return c
+end
+local function windowed(name, plugin, useActors)
+    local c = newClient(name, 'WAR')
+    c.dannet, c.server = plugin, '[] Project Lazarus'
+    if useActors ~= nil then
+        local settings = copy(saved)
+        settings.UseActors = useActors
+        c.saved['/config/boxhud-settings-' .. name:lower() .. '.lua'] = settings
+    end
+    return c
+end
+
+for _, useActors in ipairs({ 'new', 'old', false }) do
+    newWorld()
+    local value = useActors
+    if type(value) == 'string' then value = nil end
+    local d = windowed('Dan', true, value)
+    if useActors == 'old' then -- saved before there was the setting
+        d.saved['/config/boxhud-settings-dan.lua'] = copy(saved)
+        d.saved['/config/boxhud-settings-dan.lua'].UseActors = nil
+    end
+    local f = bystander('Fay', 'CLR')
+    advance(8000)
+    text = draw(d)
+    check('DanNet shows a character without boxhud: ' .. tostring(useActors), text:find('Fay##fay', 1, true) and text:find('Dan##dan', 1, true))
+    check('with its values', text:find('80%', 1, true) and d.require('state').Characters.fay.ClassName == 'clr')
+    check('and does not use actors', not d.handler and not d.require('utils.peers').usingActors)
+    f.parse['Me.PctHPs'] = '41'
+    advance(1000)
+    check('a changed value arrives over DanNet', d.require('state').Characters.fay.Properties['Me.PctHPs'] == '41')
+    draw(d, 'Fay##fay')
+    advance(500)
+    check('/dex is left to the plugin', sentBy(d, '/squelch /dex fay /foreground'))
+    f.zone = 'nektulos'
+    advance(6000)
+    check('another zone leaves the zone window', not draw(d):find('##fay', 1, true))
+end
+
+newWorld()
+local on, agent, plain = windowed('Dan', true, true), newClient('Eve', 'WIZ', { 'agent' }), bystander('Fay', 'CLR')
+agent.dannet, agent.server = true, on.server
+advance(8000)
+text = draw(on)
+check('UseActors shows an agent, although DanNet is loaded', text:find('Eve##eve', 1, true))
+check('but not one without boxhud', not text:find('##fay', 1, true) and on.require('utils.peers').usingActors)
+check('and observes nothing over DanNet', not next(on.observed) and not next(agent.observed))
+check('no fallback message', not table.concat(on.texts, '\n'):find('is not loaded', 1, true))
+
+newWorld()
+local none = windowed('Dan', false, false)
+advance(100)
+check('without the plugin it says that it uses actors', table.concat(none.texts, '\n'):find('is not loaded, using actors', 1, true) and none.handler)
 print(checks .. ' checks passed')

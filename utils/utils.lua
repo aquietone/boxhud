@@ -84,7 +84,7 @@ end
 utils.PluginCheck = function()
     if client.isHailstone() then
         -- MQ2DanNet is optional here, see utils/peers.lua. There is no MQ2EQBC or MQ2NetBots.
-        if mq.TLO.Plugin('MQ2DanNet').IsLoaded() and mq.TLO.DanNet.FullNames() then
+        if not state.Settings['UseActors'] and mq.TLO.Plugin('MQ2DanNet').IsLoaded() and mq.TLO.DanNet.FullNames() then
             mq.cmd('/dnet fullnames off')
         end
         return

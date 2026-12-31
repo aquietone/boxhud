@@ -1,3 +1,6 @@
+2.11.0
+- Hailstone: add the UseActors setting. DanNet is used unless it is on or MQ2DanNet is not loaded, and boxhud says when it falls back to actors
+- Hailstone: '/lua run boxhud agent' always shares over actors, also with MQ2DanNet loaded
 2.10.0
 - Run on the Hailstone client, see README. Without MQ2DanNet, characters on the same PC share their data over actors
 - Show class specific columns also when the class of a character arrives late

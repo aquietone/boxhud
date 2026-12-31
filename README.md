@@ -19,17 +19,19 @@ On first start, you will be prompted to download `lfs.dll` from the MQ luarocks 
 
 boxhud also runs on the [Hailstone client](https://github.com/projecthailstone/hailstone-client), as an add-on or copied to `scripts/lua/boxhud`.
 
-**Every character to be shown has to run boxhud**, as Hailstone has no MQ2DanNet of its own. On characters which need no window, use the agent:
+With a Hailstone build of [MQ2DanNet](https://github.com/aquietone/MQ2Dan) loaded, boxhud works as on MacroQuest: only the character with the window runs it.
+
+Without the plugin, or with `UseActors` on (Configuration -> Display Settings, then save and restart boxhud), boxhud uses Hailstone's `actors` instead. **Every character to be shown then has to run boxhud.** On characters which need no window, use the agent:
 
 ```
 /lua run boxhud agent
 ```
 
 What is different there:
-- Characters are found and observed over Hailstone's `actors`: only Hailstone clients on the same PC, never MacroQuest clients. If a Hailstone build of MQ2DanNet is loaded when boxhud starts, DanNet is used instead, no agents are needed, and other PCs work too.
-- `PeerSource` stays `dannet` in the settings. Peer groups are `all`, `zone` and `group`; other names only work with MQ2DanNet.
-- `/dex <name> <command>` in button columns and the context menu works without MQ2DanNet. Other DanNet commands, like `/dgge`, do not.
-- As with DanNet, the other boxhud clients can run any command on a character. It runs with boxhud's permissions.
+- Actors reach only Hailstone clients on the same PC, never MacroQuest clients. The plugin has to be loaded before boxhud starts to be used.
+- `PeerSource` stays `dannet` in the settings, with actors too. With actors the peer groups are `all`, `zone` and `group`; other names only work with MQ2DanNet.
+- With actors, `/dex <name> <command>` in button columns and the context menu works without MQ2DanNet. Other DanNet commands, like `/dgge`, need the plugin.
+- With actors, as with DanNet, the other boxhud clients can run any command on a character. It runs with boxhud's permissions.
 - There are no macros, so the default settings have no Macros tab. MQ2NetBots does not exist, so NetBots properties stay empty.
 - `Me.Invis[1]` and `Me.Invis[2]` are not told apart, so observing them shows any invisibility as double invis.
 - Themes: a `MyThemeZ.lua` is read from the same folder as the settings, and has to be plain data. Colors and styles which Hailstone does not have are skipped.
@@ -291,6 +293,10 @@ Some other configuration options include:
 
 ## PeerSource
 This can be set to **dannet** or **netbots** to specify whether the list of peers to display in the HUD should come from **MQ2DanNet** or **MQ2NetBots**.
+
+## UseActors
+Hailstone only. Set to **true** to use `actors` instead of MQ2DanNet, see [Hailstone](#hailstone).
+**Default**: false
 
 ## DanNetPeerGroup
 This can be set to **all** or **zone** to use either the DanNet All peer group or the zone specific peer group.

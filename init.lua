@@ -25,8 +25,8 @@ Usage:  /lua run boxhud [settings.lua]
         /bhhelp    - Display help output
         /bhversion - Display the running version
 
-On Hailstone without MQ2DanNet, every character to be shown must run boxhud too:
-        /lua run boxhud agent - share this character's data, without a window
+On Hailstone with the setting UseActors, or without MQ2DanNet, every character to be shown must run boxhud too:
+        /lua run boxhud agent - share this character's data over actors, without a window
 --]]
 --- @type Mq
 local mq = require 'mq'
@@ -235,16 +235,18 @@ local function agent()
 end
 
 local function main()
+    local isAgent = arg[1] == 'agent'
+    if isAgent and not client.isHailstone() then
+        print_msg('MQ2DanNet shares this character\'s data, no agent is needed.')
+        return
+    end
+    if not isAgent then settings.LoadSettings(arg) end
+    peers.select(isAgent or state.Settings['UseActors'])
     if not peers.start() then
         print_err('Could not register with actors, ending script')
         return
     end
-    if arg[1] == 'agent' then
-        if peers.usingActors then return agent() end
-        print_msg('MQ2DanNet shares this character\'s data, no agent is needed.')
-        return
-    end
-    settings.LoadSettings(arg)
+    if isAgent then return agent() end
     utils.PluginCheck()
     SetupBindings()
     SetupWindowStates()
